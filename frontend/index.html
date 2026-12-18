@@ -1,0 +1,296 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Marine Vision | Trash Detection</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #071c27;
+    color: white;
+    min-height: 100vh;
+    padding: 40px 20px;
+}
+
+.container {
+    max-width: 950px;
+    margin: auto;
+}
+
+header {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+header h1 {
+    font-size: 36px;
+    margin-bottom: 12px;
+}
+
+header p {
+    color: #a9c3cc;
+}
+
+.panel {
+    background: #102f3d;
+    padding: 28px;
+    border-radius: 18px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 25px;
+}
+
+.upload-box {
+    border: 2px dashed #398ca1;
+    border-radius: 14px;
+    padding: 25px;
+    text-align: center;
+}
+
+input {
+    margin-top: 20px;
+    max-width: 100%;
+}
+
+img {
+    width: 100%;
+    margin-top: 20px;
+    border-radius: 10px;
+    display: none;
+}
+
+button {
+    width: 100%;
+    margin-top: 22px;
+    padding: 15px;
+    background: #15a6a0;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    border: none;
+    border-radius: 9px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #0e8885;
+}
+
+.result {
+    background: #193e4d;
+    padding: 25px;
+    border-radius: 14px;
+}
+
+.result h2 {
+    margin-bottom: 20px;
+}
+
+.result p {
+    margin: 15px 0;
+    color: #c5dce3;
+}
+
+.status {
+    font-size: 25px;
+    font-weight: bold;
+    color: #4ee0b0;
+    margin: 20px 0;
+}
+
+.bar {
+    height: 12px;
+    background: #315361;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 10px;
+}
+
+.fill {
+    height: 100%;
+    width: 0%;
+    background: #15c5a3;
+}
+
+#message {
+    margin-top: 15px;
+    color: #f5c66b;
+}
+
+@media(max-width: 650px) {
+    .panel {
+        grid-template-columns: 1fr;
+    }
+
+    header h1 {
+        font-size: 27px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+    <h1>🌊 Marine Vision</h1>
+    <p>AI-Powered Underwater Trash Detection</p>
+</header>
+
+<div class="panel">
+
+    <div class="upload-box">
+
+        <h2>Upload Image</h2>
+
+        <p style="color:#a9c3cc;margin-top:10px">
+            Select an underwater image for analysis.
+        </p>
+
+        <input
+            type="file"
+            id="imageInput"
+            accept="image/*"
+        >
+
+        <img id="preview">
+
+        <button onclick="predictImage()">
+            Detect Marine Trash
+        </button>
+
+        <p id="message"></p>
+
+    </div>
+
+    <div class="result">
+
+        <h2>Detection Results</h2>
+
+        <p>Model: Hybrid CNN + MobileNetV2</p>
+
+        <div class="status" id="prediction">
+            Awaiting Image
+        </div>
+
+        <p>Trash Probability</p>
+
+        <div class="bar">
+            <div class="fill" id="trashBar"></div>
+        </div>
+
+        <p id="trashValue">0%</p>
+
+        <p>No Trash Probability</p>
+
+        <div class="bar">
+            <div class="fill" id="cleanBar"></div>
+        </div>
+
+        <p id="cleanValue">0%</p>
+
+    </div>
+
+</div>
+</div>
+
+<script>
+
+// Replace with your actual Render backend URL.
+const API_URL = "https://YOUR-RENDER-URL.onrender.com";
+
+const input = document.getElementById("imageInput");
+const preview = document.getElementById("preview");
+
+input.addEventListener("change", function() {
+
+    const file = this.files[0];
+
+    if (file) {
+        preview.src = URL.createObjectURL(file);
+        preview.style.display = "block";
+    }
+
+});
+
+async function predictImage() {
+
+    const file = input.files[0];
+
+    if (!file) {
+        alert("Please upload an underwater image.");
+        return;
+    }
+
+    const message = document.getElementById("message");
+
+    message.innerText = "Analyzing image...";
+
+    document.getElementById("prediction").innerText =
+        "Processing...";
+
+    const formData = new FormData();
+
+    formData.append("file", file);
+
+    try {
+
+        const response = await fetch(
+            `${API_URL}/predict`,
+            {
+                method: "POST",
+                body: formData
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || data.error) {
+            throw new Error(data.error || "Prediction failed");
+        }
+
+        const trash = data.trash_probability * 100;
+        const clean = data.no_trash_probability * 100;
+
+        document.getElementById("prediction").innerText =
+            data.prediction;
+
+        document.getElementById("trashBar").style.width =
+            trash + "%";
+
+        document.getElementById("cleanBar").style.width =
+            clean + "%";
+
+        document.getElementById("trashValue").innerText =
+            trash.toFixed(2) + "%";
+
+        document.getElementById("cleanValue").innerText =
+            clean.toFixed(2) + "%";
+
+        message.innerText = "Prediction completed successfully.";
+
+    } catch (error) {
+
+        message.innerText = "Error: " + error.message;
+
+        document.getElementById("prediction").innerText =
+            "Prediction Failed";
+
+    }
+}
+
+</script>
+
+</body>
+</html>
